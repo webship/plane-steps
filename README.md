@@ -242,6 +242,10 @@ The logo is Plane's, as [Simple Icons](https://simpleicons.org) 16.37.0 ships it
 lists for it (#121212). Simple Icons gives its icons under CC0 1.0 and lists no other licence for this one; its source
 is https://plane.so/brand-logos/logo-with-wordmark.svg. It names the platform the pack tests.
 
+## Sponsor
+
+Webship-js, its step packs, Webship Workspace and its plugins are free and open source. If they help your team, please [sponsor Webship](https://webship.co/sponsor). Sponsorship keeps them working with every new release of the platforms they test.
+
 ## License
 
 MIT (see `LICENSE`). Plane itself is AGPL-3.0: the pack drives a running site and carries none of its code.
