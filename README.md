@@ -4,6 +4,10 @@
 
 [![Test](https://github.com/webship/plane-steps/actions/workflows/test.yml/badge.svg)](https://github.com/webship/plane-steps/actions/workflows/test.yml)
 
+<!-- links:start -->
+**Links:** [npm](https://www.npmjs.com/package/@webship-js/plane-steps) · [GitHub](https://github.com/webship/plane-steps) · [Issues](https://github.com/webship/plane-steps/issues) · [Releases](https://github.com/webship/plane-steps/releases) · [Docs](https://webship.co/docs/webship-js/2.0.x/plane-step-definitions) · [Webship-js](https://webship.co/docs/webship-js/2.0.x)
+<!-- links:end -->
+
 Cucumber step definitions for testing Plane, the open-source project and work management software (its Community
 Edition), with [webship-js](https://webship.co/docs/webship-js/2.0.x), a BDD browser automation harness built on
 Playwright and Cucumber-js. The pack covers what a project's work goes through:
@@ -126,6 +130,16 @@ npx cucumber-js tests/features/work-items.feature    # one feature
 CUCUMBER_TAGS=@cycles npx cucumber-js                # one tag
 ```
 
+## Install
+
+```bash
+npm install --save-dev webship-js @webship-js/plane-steps
+```
+
+Then add its steps to `cucumber.js`, after those of webship-js, as in [From nothing to a green run](#from-nothing-to-a-green-run).
+
+In the [Webship Workspace](https://webship.co/docs/webship-workspace/1.0.x) (container-based, DDEV by default), the [`@webship.co/workspace-plane`](https://webship.co/docs/webship-workspace/1.0.x/plugins/plane) plugin builds a site and wires this pack into its tests: see [its Install section](https://github.com/webship/workspace-plane#install).
+
 ## Steps
 
 ### Projects
@@ -200,6 +214,19 @@ own step only.
   step that logs in says so when the site refuses for that. The pack signs each account in once a run and puts its
   session back after.
 - Plane keeps a removed work item, marked as deleted: it leaves every list and every count the build script prints.
+
+## Users and roles
+
+The accounts this suite signs in as, each with a real role of Plane (the build makes them with its own tools).
+
+| User | Role in Plane | What they can do |
+| --- | --- | --- |
+| `owner` | Admin | Workspace and project settings, members |
+| `member` | Member | Creates and edits work items |
+| `reader` | Guest | Sees and comments on own work items |
+| `stranger` | (no membership) | Refused the project |
+
+Roles as Plane documents them: https://docs.plane.so/core-concepts/workspaces/members
 
 ## Test users
 
