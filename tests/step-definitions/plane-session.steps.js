@@ -15,6 +15,7 @@ const { Given, When, Then } = require('@cucumber/cucumber');
 const { friendly } = require('webship-js/tests/step-definitions/webship');
 const {
   budget,
+  lookup,
   exactly,
   tidy,
   open,
@@ -124,7 +125,7 @@ When(/^(I |we )*log out$/, async function (pronounCase) {
     const csrf = String(((await token.json().catch(() => ({}))) || {}).csrf_token || '');
     await this.context.request.post(siteUrl(this, '/auth/sign-out/'), { form: { csrfmiddlewaretoken: csrf }, headers: { Referer: `${root}/`, Origin: root }, ignoreHTTPSErrors: true, maxRedirects: 0, failOnStatusCode: false });
   }
-  const result = await waitForValue(() => currentUser(this), (email) => email === '', budget(this));
+  const result = await waitForValue(() => currentUser(this), (email) => email === '', budget(this), this);
   if (!result.ok) {
     throw friendly({ message: `Logging out did not end the session: it is still ${result.value}'s.`, hint: 'The site logs out from its account menu (Sign out); a single sign-on provider may keep the session elsewhere.' });
   }
@@ -142,7 +143,7 @@ When(/^(I |we )*log out$/, async function (pronounCase) {
  *
  */
 Then(/^(I |we )*should be logged in as "([^"]*)"$/, async function (pronounCase, who) {
-  const result = await waitForValue(() => currentAccount(this), (me) => !!me && [me.display, me.email, me.full].some((x) => exactly(who).test(x)), budget(this));
+  const result = await waitForValue(() => currentAccount(this), (me) => !!me && [me.display, me.email, me.full].some((x) => exactly(who).test(x)), budget(this), this);
   if (!result.ok) {
     const me = result.value;
     throw friendly({
@@ -163,7 +164,7 @@ Then(/^(I |we )*should be logged in as "([^"]*)"$/, async function (pronounCase,
  *
  */
 Then(/^(I |we )*should not be logged in$/, async function (pronounCase) {
-  const result = await waitForValue(() => currentUser(this), (email) => email === '', budget(this));
+  const result = await waitForValue(() => currentUser(this), (email) => email === '', budget(this), this);
   if (!result.ok) {
     throw friendly({ message: `Expected nobody to be logged in, but the session is ${result.value}'s.`, hint: 'A refused login keeps the visitor\'s session; a login that worked opens the account\'s.' });
   }
@@ -186,7 +187,7 @@ Then(/^the login should be refused with "([^"]*)"$/, async function (text) {
   try {
     await banner.waitFor({ state: 'visible', timeout: budget(this) });
   } catch {
-    const shown = tidy(await page.locator('[role="alert"]').first().innerText({ timeout: 1000 }).catch(() => ''));
+    const shown = tidy(await page.locator('[role="alert"]').first().innerText({ timeout: lookup(this) }).catch(() => ''));
     throw friendly({
       message: `Expected the login to be refused with "${text}", but ${shown ? `the page says "${shown}"` : 'the page shows no error'} (${page.url()}).`,
       hint: 'Use it right after "I log in as … with the password …". A login that worked shows no error.',

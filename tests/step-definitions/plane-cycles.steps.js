@@ -4,7 +4,7 @@
 // cycles it lists. They only read: a cycle is configuration of the project, made by the build of the site.
 
 const { When, Then } = require('@cucumber/cucumber');
-const { smartSettle, friendly } = require('webship-js/tests/step-definitions/webship');
+const { friendly } = require('webship-js/tests/step-definitions/webship');
 const { budget, exactly, open, assertPresence, findProject, findCycle } = require('./plane-helpers');
 
 /** The project a step names, else the last one a scenario used, else the one of cucumber.js. */
@@ -48,7 +48,7 @@ Then(/^the cycle should (not )?list the work item "([^"]*)"$/, async function (n
     throw friendly({ message: `There is no cycle on screen (${this.page.url()}).`, hint: 'Open it first with When I open the cycle "…" of the project "…".' });
   }
   await this.page.locator('a[href*="/browse/"]').first().waitFor({ state: 'attached', timeout: budget(this) }).catch(() => {});
-  await smartSettle(this.page, 1000);
+  await this.smartSettle();
   await assertPresence(this.page.locator('a[href*="/browse/"]').filter({ hasText: title }), notCase, {
     label: `the work item "${title}" in the cycle ${(this.plane && this.plane.cycle) || ''}`.trim(),
     timeout: budget(this),
@@ -84,7 +84,7 @@ When(/^(I |we )*open the cycles of the project "([^"]*)"$/, async function (pron
 Then(/^the cycles should (not )?list "([^"]*)"$/, async function (notCase, name) {
   const links = this.page.locator('main a[href*="/cycles/"]');
   await links.first().waitFor({ state: 'attached', timeout: budget(this) }).catch(() => {});
-  await smartSettle(this.page, 1000);
+  await this.smartSettle();
   await assertPresence(links.filter({ hasText: exactly(name) }), notCase, {
     label: `the cycle "${name}"`,
     timeout: budget(this),

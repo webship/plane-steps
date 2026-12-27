@@ -10,9 +10,10 @@
 // removes what a stopped run left.
 
 const { Given, When, Then, After, AfterAll } = require('@cucumber/cucumber');
-const { smartSettle, friendly } = require('webship-js/tests/step-definitions/webship');
+const { friendly } = require('webship-js/tests/step-definitions/webship');
 const {
   budget,
+  lookup,
   exactly,
   escapeRegExp,
   tidy,
@@ -74,7 +75,7 @@ function rowsOf(world, title) {
 /** Wait until the list on screen has drawn its rows (or said it has none), so an absence means something. */
 async function listDrawn(world) {
   await world.page.locator('a[href*="/browse/"], [data-testid="empty-state"]').first().waitFor({ state: 'attached', timeout: budget(world) }).catch(() => {});
-  await smartSettle(world.page, 1000);
+  await world.smartSettle();
 }
 
 // ---------------------------------------------------------------------------
@@ -160,7 +161,7 @@ When(/^(I |we )*create a work item "([^"]*)"(?: in the project "([^"]*)")?$/, as
     await form.locator('input#name').fill(title);
     await form.locator('button[type="submit"]').first().click();
   }, 'The project\'s list has an "Add work item" button for an Admin and a Member; a Guest has none.');
-  const found = await waitForValue(() => findWorkItems(this, project, title), (list) => list.length > 0, budget(this));
+  const found = await waitForValue(() => findWorkItems(this, project, title), (list) => list.length > 0, budget(this), this);
   if (!found.ok) throw friendly({ message: `The work item "${title}" was not made in ${project.name}.`, hint: 'Look at the form for a message: its title is the one field it needs.' });
   for (const item of found.value) remember(this, project, item.id);
   const still = page.locator('[role="dialog"]').filter({ has: page.locator('input#name') });
@@ -207,7 +208,7 @@ When(/^(I |we )*set the state of the work item to "([^"]*)"$/, async function (p
     await state.click();
     await page.locator('[role="option"]').filter({ hasText: exactly(name) }).first().click({ timeout: budget(this) });
   }, 'The states are the project\'s (Backlog, Todo, In Progress, Done, Cancelled by default); a Guest may not change one.');
-  const result = await waitForValue(() => labelOf(state), (label) => exactly(`State, ${name}`).test(label), budget(this));
+  const result = await waitForValue(() => labelOf(state), (label) => exactly(`State, ${name}`).test(label), budget(this), this);
   if (!result.ok) throw friendly({ message: `The state of the work item did not become "${name}": it reads "${result.value}".`, hint: 'Look at the page for a message: the site refuses a change the account may not make.' });
 });
 
@@ -223,7 +224,7 @@ When(/^(I |we )*set the state of the work item to "([^"]*)"$/, async function (p
  */
 Then(/^the state of the work item should be "([^"]*)"$/, async function (name) {
   const state = await onWorkItem(this);
-  const result = await waitForValue(() => labelOf(state), (label) => exactly(`State, ${name}`).test(label), budget(this));
+  const result = await waitForValue(() => labelOf(state), (label) => exactly(`State, ${name}`).test(label), budget(this), this);
   if (!result.ok) {
     throw friendly({ message: `Expected the state of the work item to be "${name}", but it is "${namesIn(result.value || '').join(', ') || result.value}".`, hint: 'The state shows as the first control under the title; set it with When I set the state of the work item to "…".' });
   }
@@ -278,7 +279,7 @@ Then(/^the work item should show the comment "([^"]*)"(?: by "([^"]*)")?$/, asyn
     }
     return found;
   }, text);
-  const result = await waitForValue(read, (authors) => authors.length > 0 && (!author || authors.some((a) => exactly(author).test(a))), budget(this));
+  const result = await waitForValue(read, (authors) => authors.length > 0 && (!author || authors.some((a) => exactly(author).test(a))), budget(this), this);
   if (!result.ok) {
     const authors = result.value || [];
     throw friendly({
@@ -319,7 +320,7 @@ When(/^(I |we )*assign the work item to "([^"]*)"$/, async function (pronounCase
     if ((await chosen.getAttribute('aria-selected')) !== 'true') await chosen.click();
     await page.keyboard.press('Escape');
   }, 'The list offers the Admins and Members of the project: a Guest takes no work items.');
-  const result = await waitForValue(has, (yes) => yes, budget(this));
+  const result = await waitForValue(has, (yes) => yes, budget(this), this);
   if (!result.ok) throw friendly({ message: `The work item was not assigned to "${name}": its assignees read "${await labelOf(control)}".`, hint: 'Look at the page for a message: the site refuses an account that is not an Admin or a Member of the project.' });
 });
 
@@ -336,7 +337,7 @@ When(/^(I |we )*assign the work item to "([^"]*)"$/, async function (pronounCase
 Then(/^the work item should be assigned to "([^"]*)"$/, async function (name) {
   await onWorkItem(this);
   const control = property(this, 'assignee');
-  const result = await waitForValue(() => labelOf(control), (label) => namesIn(label).some((n) => exactly(name).test(n)), budget(this));
+  const result = await waitForValue(() => labelOf(control), (label) => namesIn(label).some((n) => exactly(name).test(n)), budget(this), this);
   if (!result.ok) {
     const names = namesIn(result.value || '');
     throw friendly({ message: `Expected the work item to be assigned to "${name}", but ${names.length ? `it is assigned to ${names.join(', ')}` : 'it is assigned to nobody'}.`, hint: 'The assignees show as the third control under the title, after the state and the priority.' });
@@ -357,8 +358,8 @@ Then(/^the work item should be assigned to "([^"]*)"$/, async function (name) {
 Then(/^the work item should be last edited by "([^"]*)"$/, async function (name) {
   await onWorkItem(this);
   const line = this.page.locator('button').filter({ hasText: /^\s*Last edited by\b/ }).first();
-  const read = async () => tidy(await line.innerText({ timeout: 1000 }));
-  const result = await waitForValue(read, (text) => new RegExp(`^Last edited by ${escapeRegExp(name)}(\\s|$)`, 'i').test(text), budget(this));
+  const read = async () => tidy(await line.innerText({ timeout: lookup(this) }));
+  const result = await waitForValue(read, (text) => new RegExp(`^Last edited by ${escapeRegExp(name)}(\\s|$)`, 'i').test(text), budget(this), this);
   if (!result.ok) {
     throw friendly({ message: `Expected the work item to be last edited by "${name}", but ${result.value ? `it says "${result.value}"` : 'it says nothing of who last edited it'}.`, hint: 'The line is under the description: the last account that changed the title or the description, else the one that made the work item.' });
   }
@@ -381,7 +382,7 @@ Then(/^the work item should be last edited by "([^"]*)"$/, async function (name)
  */
 Then(/^(I |we )*should not be able to change the state of the work item$/, async function (pronounCase) {
   const state = await onWorkItem(this);
-  const result = await waitForValue(() => state.isDisabled(), (disabled) => disabled === true, budget(this));
+  const result = await waitForValue(() => state.isDisabled(), (disabled) => disabled === true, budget(this), this);
   if (!result.ok) throw friendly({ message: 'Expected the state of the work item to be closed to this account, but its control is open.', hint: 'An Admin and a Member move work items; a Guest may not.' });
 });
 
@@ -401,7 +402,7 @@ Then(/^(I |we )*should not be able to create a work item in the project "([^"]*)
   await open(this, projectPath(project));
   const buttons = this.page.getByRole('button', { name: /^\s*(New work item|Add work item)\s*$/ });
   await buttons.first().waitFor({ state: 'attached', timeout: budget(this) }).catch(() => {});
-  await smartSettle(this.page, 1000);
+  await this.smartSettle();
   const open_ = [];
   for (const b of await buttons.all()) if ((await b.isVisible()) && !(await b.isDisabled())) open_.push(tidy(await b.innerText()));
   if (!(await buttons.count())) throw friendly({ message: `The project ${project.name} shows no button for a new work item at all (${this.page.url()}).`, hint: 'Open a project the account is a member of: the page shows the button, closed for a Guest.' });

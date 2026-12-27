@@ -11,21 +11,33 @@
 // Everything here builds on webship-js's own helpers (`gotoUrl`, `smartSettle`, `waitForPageLoad`, `friendly`) so the
 // steps behave like the core webship-js steps.
 
-const { gotoUrl, smartSettle, waitForPageLoad, friendly } = require('webship-js/tests/step-definitions/webship');
+const { gotoUrl, waitForPageLoad, friendly, waitBudget, readUntil } = require('webship-js/tests/step-definitions/webship');
 
 let playwright;
 try { playwright = require('playwright'); } catch { playwright = require(require.resolve('playwright', { paths: [require.resolve('webship-js/package.json')] })); }
 
 /**
- * The per-assertion wait budget: `minWaitTime.page` from cucumber.js, at least 15 seconds (the site's screens load
- * their data after the page), so a slow screen does not fail an assertion that would pass a moment later. Kept below
- * webship-js's 45 second step timeout.
+ * The per-assertion wait budget: webship-js's configured step wait, `waitBudget(world, 'step')`. It reads
+ * `WEBSHIP_WAIT_STEP`, then `worldParameters.timeouts.step` of cucumber.js (15 seconds there: the site's screens load
+ * their data after the page), so a slow screen does not fail an assertion that would pass a moment later. webship-js
+ * keeps it below its 45 second step timeout.
  *
  * @param {object} world
  * @returns {number}
  */
 function budget(world) {
-  return Math.max((world && world.minWaitTime && world.minWaitTime.page) || 0, 15000);
+  return waitBudget(world, 'step');
+}
+
+/**
+ * The short wait for something already on the page (the text of an alert that is shown): webship-js's configured
+ * lookup wait, `waitBudget(world, 'lookup')` (`WEBSHIP_WAIT_LOOKUP`, then `worldParameters.timeouts.lookup`).
+ *
+ * @param {object} world
+ * @returns {number}
+ */
+function lookup(world) {
+  return waitBudget(world, 'lookup');
 }
 
 /**
@@ -96,23 +108,20 @@ async function assertPresence(locator, notCase, { label, hint, timeout }) {
 }
 
 /**
- * Poll a reader until its value satisfies a test, and return the last value read, so a value that changes a moment
- * after the action (a state after a move) still passes.
+ * Read a value until it satisfies a test, and return the last value read, so a value that changes a moment after the
+ * action (a state after a move) still passes. The reading is webship-js's `readUntil` (its `eventually`, bounded by
+ * the step's time limit); a read that throws counts as "not yet".
  *
  * @param {Function} read - async () => value
  * @param {Function} test - (value) => boolean
- * @param {number} timeout
+ * @param {number} timeout - The length, from `budget(world)`.
+ * @param {object} [world] - The World of the step.
  * @returns {Promise<{ok: boolean, value: *}>}
  */
-async function waitForValue(read, test, timeout) {
-  const deadline = Date.now() + timeout;
-  let value;
-  for (;;) {
-    try { value = await read(); } catch { value = undefined; }
-    if (value !== undefined && test(value)) return { ok: true, value };
-    if (Date.now() >= deadline) return { ok: false, value };
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
+async function waitForValue(read, test, timeout, world) {
+  const passes = (value) => value !== undefined && test(value);
+  const value = await readUntil(world, read, passes, timeout);
+  return { ok: passes(value), value };
 }
 
 /**
@@ -158,7 +167,7 @@ function workspaceSlug(world) {
 async function open(world, url) {
   await gotoUrl(world.page, siteUrl(world, url));
   await world.page.waitForSelector('body', { state: 'attached', timeout: budget(world) });
-  await waitForPageLoad(world.page, (world.minWaitTime && world.minWaitTime.page) || 3000);
+  await waitForPageLoad(world.page, world.minWaitTime && world.minWaitTime.page);
 }
 
 /**
@@ -248,7 +257,7 @@ async function submitLogin(world, email, password) {
   if (!shown) return;
   await secret.fill(password);
   await secret.press('Enter');
-  await smartSettle(page, 2000);
+  await world.smartSettle();
 }
 
 const sessions = new Map();
@@ -281,9 +290,9 @@ async function signInAs(world, handle) {
     await dropSession(world);
   }
   await submitLogin(world, user.username, user.password);
-  const result = await waitForValue(() => currentUser(world), same, budget(world));
+  const result = await waitForValue(() => currentUser(world), same, budget(world), world);
   if (!result.ok) {
-    const said = tidy(await world.page.locator('[role="alert"]').first().innerText({ timeout: 1500 }).catch(() => ''));
+    const said = tidy(await world.page.locator('[role="alert"]').first().innerText({ timeout: lookup(world) }).catch(() => ''));
     throw friendly({
       message: `Logging in as "${handle}" (${user.username}) did not work${said ? `: the site says "${said}"` : `; the page is ${world.page.url()}`}.`,
       hint: /rate limit/i.test(said)
@@ -503,6 +512,7 @@ async function findCycle(world, project, name) {
 
 module.exports = {
   budget,
+  lookup,
   escapeRegExp,
   exactly,
   tidy,
