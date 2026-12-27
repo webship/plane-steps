@@ -116,9 +116,15 @@ worldParameters: {
     reader: { username: process.env.PLANE_READER_USER || 'reader@example.com', password: process.env.PLANE_READER_PASSWORD, name: 'reader' },
     stranger: { username: process.env.PLANE_STRANGER_USER || 'stranger@example.com', password: process.env.PLANE_STRANGER_PASSWORD, name: 'stranger' },
   },
+  // How long the steps wait, in ms (webship-js's waitBudget): an assertion waits `step`, a lookup of something already
+  // on the page `lookup`. The site's screens load their data after the page, so 15 s for `step`.
+  // WEBSHIP_WAIT_STEP and WEBSHIP_WAIT_LOOKUP change them.
+  timeouts: { lookup: 5000, step: 15000, page: 30000 },
   // … webship-js's own parameters (minWaitTime, screenshot, javascript …)
 },
 ```
+
+The pack needs webship-js 2.0.23 or later: its waits are webship-js's `waitBudget`, `readUntil` and `smartSettle`.
 
 This repository's own [`cucumber.js`](cucumber.js) is a whole example.
 
